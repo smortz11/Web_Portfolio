@@ -6,22 +6,16 @@ interface Plan {
 }
 const plans: Plan[] = [
   {
-    title: "Earn a Fortinet NSE 4",
+    title: "Pass CCNP SCOR",
     description:
-      "Pursuing Fortinet NSE certification to deepen expertise in enterprise firewall management, threat protection, and secure network architecture.",
-    timeline: "2026",
+      "My next exam is SCOR, the core exam for CCNP Security.",
+    timeline: "2027",
   },
   {
     title: "Graduate from Georgia Tech",
     description:
       "Completing an M.S. in Cybersecurity at Georgia Tech, building on a strong undergraduate foundation in CS and Mathematics.",
     timeline: "2028",
-  },
-  {
-    title: "Earn the CCNP",
-    description:
-      "The CCNP is the next logical step for CCNA holders and network engineers. This will teach me how to be a more thorough network architect.",
-    timeline: "2027",
   },
   {
     title: "Develop BGP Experience",

@@ -11,6 +11,7 @@ interface ProgressBarProps {
 export function ProgressBar({ label, value, subtitle }: ProgressBarProps) {
   const [width, setWidth] = useState(0)
   const isIncomplete = value < 100
+  const isInProgress = value > 0 && isIncomplete
 
   useEffect(() => {
     const timer = setTimeout(() => setWidth(value), 100)
@@ -30,7 +31,7 @@ export function ProgressBar({ label, value, subtitle }: ProgressBarProps) {
             </span>
           )}
         </div>
-        <span className={`font-mono text-xs tabular-nums ${isIncomplete ? "text-primary animate-pulse" : "text-primary"}`}>
+        <span className={`font-mono text-xs tabular-nums text-primary ${isInProgress ? "animate-pulse" : ""}`}>
           {value}%
         </span>
       </div>
@@ -41,7 +42,7 @@ export function ProgressBar({ label, value, subtitle }: ProgressBarProps) {
           style={{ width: `${width}%` }}
         />
         {/* Shimmer sweep on incomplete bars - much brighter */}
-        {isIncomplete && (
+        {isInProgress && (
           <div
             className="absolute inset-y-0 left-0 overflow-hidden"
             style={{ width: `${width}%` }}
@@ -50,7 +51,7 @@ export function ProgressBar({ label, value, subtitle }: ProgressBarProps) {
           </div>
         )}
         {/* Glowing right edge for incomplete bars */}
-        {isIncomplete && (
+        {isInProgress && (
           <div
             className="absolute inset-y-0 w-1 animate-pulse transition-all duration-1000 ease-out"
             style={{
@@ -69,7 +70,7 @@ export function ProgressBar({ label, value, subtitle }: ProgressBarProps) {
         )}
       </div>
       {/* "In progress" indicator for incomplete */}
-      {isIncomplete && (
+      {isInProgress && (
         <div className="mt-1.5 flex items-center justify-end gap-1.5">
           <span className="relative flex h-1.5 w-1.5">
             <span className="absolute inline-flex h-full w-full animate-ping bg-primary opacity-60" />
