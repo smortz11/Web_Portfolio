@@ -8,19 +8,25 @@ const plans: Plan[] = [
   {
     title: "Pass CCNP SCOR",
     description:
-      "My next exam is SCOR, the core exam for CCNP Security.",
+      "The CCNP Security is an exam consisting of a core and specialization. I am aiming to earn my CCNP SCORE before Fall 2027.",
     timeline: "2027",
   },
   {
     title: "Graduate from Georgia Tech",
     description:
       "Completing an M.S. in Cybersecurity at Georgia Tech, building on a strong undergraduate foundation in CS and Mathematics.",
-    timeline: "2028",
+    timeline: "2029",
   },
   {
     title: "Develop BGP Experience",
     description:
       "BGP is a protocol that I run into almost daily, and the CCNA did not cover it to the depths I would prefer. I am preparing by watching lessons over BGP configuration and troubleshooting.",
+    timeline: "Ongoing",
+  },
+  {
+    title: "Gain Arista Experience",
+    description:
+      "Arista is a large networking infrastructure company with many benefits over Cisco. I am interested in learning more about their wireless offerings.",
     timeline: "Ongoing",
   },
 ]
