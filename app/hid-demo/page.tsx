@@ -5,6 +5,7 @@ import { Nav } from "@/components/nav"
 import { demoPayload, getLatestDemoReceipt, hidDemoEnabled } from "@/lib/hid-demo"
 
 export const dynamic = "force-dynamic"
+export const runtime = "nodejs"
 export const metadata: Metadata = {
   title: "HackRedCon HID Demo | Andrew Swartz",
   robots: { index: false, follow: false },
@@ -18,13 +19,13 @@ const fields = {
   demo_api_key: "Fabricated API key",
 } satisfies Record<keyof typeof demoPayload, string>
 
-export default async function HidDemoPage() {
+export default function HidDemoPage() {
   if (!hidDemoEnabled()) notFound()
 
   let receivedAt: string | null = null
   let status = "Waiting for a demonstration submission."
   try {
-    receivedAt = await getLatestDemoReceipt()
+    receivedAt = getLatestDemoReceipt()
   } catch {
     status = "Demo receipts are temporarily unavailable."
   }

@@ -1,4 +1,6 @@
-import "server-only"
+﻿import "server-only"
+import { isAbsolute } from "node:path"
+import { DatabaseSync } from "node:sqlite"
 import { z } from "zod"
 
 export const demoPayload = {
@@ -17,65 +19,88 @@ export const demoSchema = z.object({
   demo_api_key: z.literal(demoPayload.demo_api_key),
 }).strict()
 
-const latestKey = "hid-demo:hackredcon-2026:latest"
-const limitKey = "hid-demo:hackredcon-2026:rate"
-const windowSeconds = 10
+const windowMs = 10_000
+const maxAttempts = 10
+const receiptTtlMs = 24 * 60 * 60 * 1000
 const hidDemoEnabledByDefault = true
+
+let database: DatabaseSync | undefined
 
 export function hidDemoEnabled() {
   const enabled = process.env.HID_DEMO_ENABLED
   return enabled === undefined ? hidDemoEnabledByDefault : enabled === "true"
 }
 
-async function redis(command: (string | number)[]): Promise<unknown> {
-  const endpoint = process.env.HID_DEMO_REDIS_REST_URL
-  const token = process.env.HID_DEMO_REDIS_REST_TOKEN
-  if (!endpoint || !token || new URL(endpoint).protocol !== "https:") {
-    throw new Error("Demo storage is unavailable")
+function getDatabase() {
+  if (database) return database
+
+  const path = process.env.HID_DEMO_SQLITE_PATH
+  if (!path || !isAbsolute(path)) {
+    throw new Error("HID_DEMO_SQLITE_PATH must be an absolute file path")
   }
 
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(command),
-    cache: "no-store",
-    redirect: "error",
-    signal: AbortSignal.timeout(3000),
-  })
-  const data = response.ok ? await response.json() : null
-  if (!data || data.error || !Object.hasOwn(data, "result")) {
-    throw new Error("Demo storage is unavailable")
+  const connection = new DatabaseSync(path)
+  try {
+    connection.exec(`
+      PRAGMA busy_timeout = 1000;
+
+      CREATE TABLE IF NOT EXISTS hid_demo_rate_limit (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        window_ends_at INTEGER NOT NULL,
+        attempts INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS hid_demo_receipt (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        received_at TEXT NOT NULL,
+        expires_at INTEGER NOT NULL
+      );
+    `)
+  } catch (error) {
+    connection.close()
+    throw error
   }
-  return data.result
+
+  database = connection
+  return connection
 }
 
-export async function checkDemoRateLimit() {
-  const retryAfter = await redis([
-    "EVAL",
-    `local count = redis.call("INCR", KEYS[1])
-     if count == 1 then redis.call("EXPIRE", KEYS[1], ARGV[1]) end
-     if count <= 10 then return 0 end
-     return math.max(1, redis.call("TTL", KEYS[1]))`,
-    1, limitKey, windowSeconds,
-  ])
-  if (typeof retryAfter !== "number") throw new Error("Invalid rate limit result")
-  return retryAfter
+export function checkDemoRateLimit() {
+  const now = Date.now()
+  // A single write serializes competing requests across connections.
+  const row = getDatabase().prepare(`
+    INSERT INTO hid_demo_rate_limit (id, window_ends_at, attempts)
+    VALUES (1, ?, 1)
+    ON CONFLICT (id) DO UPDATE SET
+      attempts = CASE WHEN window_ends_at <= ? THEN 1 ELSE MIN(attempts + 1, ?) END,
+      window_ends_at = CASE WHEN window_ends_at <= ? THEN excluded.window_ends_at ELSE window_ends_at END
+    RETURNING attempts, window_ends_at
+  `).get(now + windowMs, now, maxAttempts + 1, now) as { attempts: number; window_ends_at: number }
+
+  return row.attempts > maxAttempts ? Math.max(1, Math.ceil((row.window_ends_at - now) / 1000)) : 0
 }
 
-export async function recordDemoReceipt(receivedAt: string) {
-  const result = await redis([
-    "EVAL",
-    `local latest = redis.call("GET", KEYS[1])
-     if not latest or latest < ARGV[1] then
-       redis.call("SET", KEYS[1], ARGV[1], "EX", 86400)
-     end
-     return 1`,
-    1, latestKey, receivedAt,
-  ])
-  if (result !== 1) throw new Error("Could not record demo receipt")
+export function recordDemoReceipt(receivedAt: string) {
+  getDatabase().prepare(`
+    INSERT INTO hid_demo_receipt (id, received_at, expires_at)
+    VALUES (1, ?, ?)
+    ON CONFLICT (id) DO UPDATE SET
+      received_at = excluded.received_at, expires_at = excluded.expires_at
+    WHERE excluded.received_at > hid_demo_receipt.received_at
+  `).run(receivedAt, Date.parse(receivedAt) + receiptTtlMs)
 }
 
-export async function getLatestDemoReceipt() {
-  const result = await redis(["GET", latestKey])
-  return z.string().datetime().nullable().parse(result)
+export function getLatestDemoReceipt() {
+  const connection = getDatabase()
+  const now = Date.now()
+  const row = connection.prepare(`
+    SELECT received_at FROM hid_demo_receipt WHERE id = 1 AND expires_at > ?
+  `).get(now)
+
+  if (!row) {
+    connection.prepare("DELETE FROM hid_demo_receipt WHERE id = 1 AND expires_at <= ?").run(now)
+    return null
+  }
+
+  return z.string().datetime().parse(row.received_at)
 }

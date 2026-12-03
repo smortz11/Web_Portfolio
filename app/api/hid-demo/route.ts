@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { checkDemoRateLimit, demoSchema, hidDemoEnabled, recordDemoReceipt } from "@/lib/hid-demo"
 
 const maxBodyBytes = 2048
+export const runtime = "nodejs"
 
 function failure(status: number, error: string, headers?: Record<string, string>) {
   return NextResponse.json({ success: false, error }, {
@@ -15,7 +16,7 @@ export async function POST(request: Request) {
   const receivedAt = new Date().toISOString()
 
   try {
-    const retryAfter = await checkDemoRateLimit()
+    const retryAfter = checkDemoRateLimit()
     if (retryAfter > 0) {
       return failure(429, "Demo submission limit reached. Try again shortly.", {
         "Retry-After": String(retryAfter),
@@ -62,7 +63,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    await recordDemoReceipt(receivedAt)
+    recordDemoReceipt(receivedAt)
   } catch {
     return failure(503, "The demo receipt could not be saved. Try again shortly.")
   }
