@@ -20,9 +20,11 @@ export const demoSchema = z.object({
 const latestKey = "hid-demo:hackredcon-2026:latest"
 const limitKey = "hid-demo:hackredcon-2026:rate"
 const windowSeconds = 10
+const hidDemoEnabledByDefault = true
 
 export function hidDemoEnabled() {
-  return process.env.HID_DEMO_ENABLED === "true"
+  const enabled = process.env.HID_DEMO_ENABLED
+  return enabled === undefined ? hidDemoEnabledByDefault : enabled === "true"
 }
 
 async function redis(command: (string | number)[]): Promise<unknown> {

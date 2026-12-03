@@ -18,7 +18,7 @@ in the host, or in an ignored `.env.local` for local development.
 
 | Variable | Value |
 | --- | --- |
-| `HID_DEMO_ENABLED` | Set to `true` during the demo. |
+| `HID_DEMO_ENABLED` | Optional override. Defaults to the `hidDemoEnabledByDefault` setting in `lib/hid-demo.ts`. Set to `false` to disable or `true` to enable. |
 | `HID_DEMO_REDIS_REST_URL` | The Redis database's HTTPS REST endpoint. |
 | `HID_DEMO_REDIS_REST_TOKEN` | The database's write-capable REST token. Keep it in the host's secret settings. |
 
@@ -28,9 +28,11 @@ all instances. The first 10 POST attempts in each 10-second window are
 processed, including invalid attempts. Further attempts return `429` with
 `Retry-After`. The display reconstructs the fixture from application constants.
 
-To disable the demo, unset `HID_DEMO_ENABLED` or set it to `false`, then apply
-the host's runtime configuration update or redeploy if required. Both routes
-return `404` after the update. The latest receipt expires automatically.
+The code defaults to enabled for HackRedCon. To disable the demo in code,
+set `hidDemoEnabledByDefault` to `false` and redeploy. If the host has an
+explicit `HID_DEMO_ENABLED` override, set it to `false` and apply the host's
+configuration update. Both routes return `404` when disabled. The latest
+receipt expires automatically.
 
 ### PowerShell smoke test
 
